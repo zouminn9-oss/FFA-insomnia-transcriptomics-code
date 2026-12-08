@@ -1,0 +1,134 @@
+diff --git a/src/ale-1.4/src/sort.c b/src/ale-1.4/src/sort.c
+index 978cd13..1dc712f 100644
+--- a/src/ale-1.4/src/sort.c
++++ b/src/ale-1.4/src/sort.c
+@@ -85,6 +85,14 @@ indirect_compar(const void *p1, const void *p2, void *arg)
+   return closure->compar(base + *a , base + *b, closure->arg);
+ }
+ 
++#ifdef __APPLE__
++static int
++indirect_compar_darwin(void *arg, const void *p1, const void *p2)
++{
++  return indirect_compar(p1, p2, arg);
++}
++#endif
++
+ void
+ sort_q_indirect(size_t *index, void *base, size_t nmemb, size_t size,
+ 		int (*compar)(const void *, const void *, void *),
+@@ -95,7 +103,10 @@ sort_q_indirect(size_t *index, void *base, size_t nmemb, size_t size,
+   for (size_t i = 0 ; i < nmemb ; i++)
+     index[i] = i;
+   
+-  qsort_r(index, nmemb, sizeof(size_t),
+-          indirect_compar, (void*) &closure);
++#ifdef __APPLE__
++  qsort_r(index, nmemb, sizeof(size_t), &closure, indirect_compar_darwin);
++#else
++  qsort_r(index, nmemb, sizeof(size_t), indirect_compar, &closure);
++#endif
+ 
+ }
+diff --git a/src/intersect.c b/src/intersect.c
+index c270c54..3117252 100644
+--- a/src/intersect.c
++++ b/src/intersect.c
+@@ -35,7 +35,7 @@ rrho_r_intersect(SEXP i, SEXP j, SEXP a, SEXP b, SEXP directions)
+     {
+      .i = INTEGER(i)[0] - 1, .j = INTEGER(j)[0] - 1,
+      .a = REAL(a), .b = REAL(b),
+-     .strdirection = CHAR(STRING_PTR(directions)[0]),
++     .strdirection = CHAR(STRING_ELT(directions, 0)),
+      .direction = RRHO_DOWN_DOWN
+     };
+ 
+diff --git a/src/normalize.c b/src/normalize.c
+index dd68b1d..8bd71dc 100644
+--- a/src/normalize.c
++++ b/src/normalize.c
+@@ -32,7 +32,7 @@ rrho_r_normalize(SEXP mat, SEXP ref, SEXP mode)
+  
+   if (! isNull(mode) )
+     {
+-      const char *str_mode = CHAR(STRING_PTR(mode)[0]);
++      const char *str_mode = CHAR(STRING_ELT(mode, 0));
+       if ( 0 == strcmp("geometric_mean", str_mode) )
+ 	int_mode = STATS_NORM_GEOM_MEAN;
+       else if ( 0 == strcmp("poisson", str_mode) )
+diff --git a/src/permutation.c b/src/permutation.c
+index a69e554..a0099bf 100644
+--- a/src/permutation.c
++++ b/src/permutation.c
+@@ -123,11 +123,11 @@ rrho_r_permutation(SEXP i, SEXP j, SEXP ilen, SEXP jlen, SEXP a, SEXP b, SEXP al
+      .a = REAL(a), .b = REAL(b),
+      .pvalue_i = INTEGER(pvalue_i)[0] - 1, .pvalue_j = INTEGER(pvalue_j)[0] - 1,
+      .niter = INTEGER(niter)[0],
+-     .strmode = CHAR(STRING_PTR(mode)[0]),
++     .strmode = CHAR(STRING_ELT(mode, 0)),
+      .mode = RRHO_HYPER,
+-     .strdirection = CHAR(STRING_PTR(direction)[0]),
++     .strdirection = CHAR(STRING_ELT(direction, 0)),
+      .direction = 1,
+-     .stralgorithm = CHAR(STRING_PTR(algorithm)[0]),
++     .stralgorithm = CHAR(STRING_ELT(algorithm, 0)),
+      .algorithm = RRHO_CLASSIC
+     };
+ 
+diff --git a/src/rectangle.c b/src/rectangle.c
+index 1a0848f..0150930 100644
+--- a/src/rectangle.c
++++ b/src/rectangle.c
+@@ -42,7 +42,7 @@ rrho_r_rectangle(SEXP i, SEXP j, SEXP ilen, SEXP jlen, SEXP m, SEXP n, SEXP a, S
+      .ilen = INTEGER(ilen)[0], .jlen = INTEGER(jlen)[0],
+      .m = INTEGER(m)[0], .n = INTEGER(n)[0],
+      .a = REAL(a), .b = REAL(b),
+-     .strmode = CHAR(STRING_PTR(mode)[0]),
++     .strmode = CHAR(STRING_ELT(mode, 0)),
+      .mode = RRHO_HYPER,
+      .log = LOGICAL(log_flag)[0]
+     };
+diff --git a/src/rectangle_min.c b/src/rectangle_min.c
+index 73cde60..f9884c7 100644
+--- a/src/rectangle_min.c
++++ b/src/rectangle_min.c
+@@ -45,9 +45,9 @@ rrho_r_rectangle_min(SEXP i, SEXP j, SEXP ilen, SEXP jlen, SEXP m, SEXP n, SEXP
+      .ilen = INTEGER(ilen)[0], .jlen = INTEGER(jlen)[0],
+      .m = INTEGER(m)[0], .n = INTEGER(n)[0],
+      .a = REAL(a), .b = REAL(b),
+-     .strmode = CHAR(STRING_PTR(mode)[0]),
++     .strmode = CHAR(STRING_ELT(mode, 0)),
+      .mode = RRHO_HYPER,
+-     .strdirection = CHAR(STRING_PTR(direction)[0]),
++     .strdirection = CHAR(STRING_ELT(direction, 0)),
+      .direction = 1
+    };
+ 
+diff --git a/src/rectangle_min_ea.c b/src/rectangle_min_ea.c
+index 8a53f56..04f0ab1 100644
+--- a/src/rectangle_min_ea.c
++++ b/src/rectangle_min_ea.c
+@@ -45,8 +45,8 @@ rrho_r_rectangle_min_ea(SEXP i, SEXP j, SEXP ilen, SEXP jlen, SEXP a, SEXP b, SE
+      .i = INTEGER(i)[0] - 1, .j = INTEGER(j)[0] - 1,
+      .ilen = INTEGER(ilen)[0], .jlen = INTEGER(jlen)[0],
+      .a = REAL(a), .b = REAL(b),
+-     .strmode = CHAR(STRING_PTR(mode)[0]),
+-     .strdirection = CHAR(STRING_PTR(direction)[0]),
++     .strmode = CHAR(STRING_ELT(mode, 0)),
++     .strdirection = CHAR(STRING_ELT(direction, 0)),
+      .mode = RRHO_HYPER,
+      .direction = 1
+     };
+diff --git a/src/rrho.c b/src/rrho.c
+index 26088f9..a55f17e 100644
+--- a/src/rrho.c
++++ b/src/rrho.c
+@@ -38,7 +38,7 @@ rrho_r_rrho(SEXP i, SEXP j, SEXP a, SEXP b, SEXP mode)
+     {
+      .i = INTEGER(i)[0] - 1, .j = INTEGER(j)[0] - 1,
+      .a = REAL(a), .b = REAL(b),
+-     .strmode = CHAR(STRING_PTR(mode)[0]),
++     .strmode = CHAR(STRING_ELT(mode, 0)),
+       .mode = RRHO_HYPER
+     };
+ 

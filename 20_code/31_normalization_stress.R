@@ -1,0 +1,10 @@
+root<-normalizePath(Sys.getenv('FFA_INSOMNIA_WORKSPACE', unset = getwd()));suppressPackageStartupMessages({library(limma);library(jsonlite)})
+out<-file.path(root,'15_statistics/insomnia_normalization_stress');dir.create(out,showWarnings=FALSE)
+E<-readRDS(file.path(root,'15_statistics/contingency/insomnia/expression_log2.rds'));m<-read.delim(file.path(root,'15_statistics/contingency/insomnia/samples_used.tsv'));stopifnot(identical(colnames(E),m$sample));m$group<-factor(m$group,levels=c('Control','Disease'))
+# Post-hoc stress test; source states prior quantile normalization. This is not a replacement primary preprocessing.
+Q<-normalizeBetweenArrays(E,method='quantile');design<-model.matrix(~group+age+sex,m);f<-eBayes(lmFit(Q,design),trend=TRUE,robust=TRUE);tt<-topTable(f,coef='groupDisease',n=Inf,sort.by='none');r<-data.frame(gene=rownames(tt),logFC=tt$logFC,PValue=tt$P.Value,FDR=tt$adj.P.Val);write.table(r,file.path(out,'full_statistics.tsv'),sep='\t',row.names=FALSE,quote=FALSE)
+s<-read.delim(file.path(root,'05_shared_DEG/FFA_insomnia/Shared_Concordant.tsv'));z<-merge(s,r,by='gene');z$retained<-z$FDR<.1&abs(z$logFC)>=.5&z$logFC*z$logFC_hair>0;write.table(z,file.path(out,'shared_gene_sensitivity.tsv'),sep='\t',row.names=FALSE,quote=FALSE)
+pcs<-function(x){p<-prcomp(t(x));100*p$sdev[1]^2/sum(p$sdev^2)}
+meta<-data.frame(sample=m$sample,group=m$group,median_before=apply(E,2,median),median_after=apply(Q,2,median));write.table(meta,file.path(out,'sample_medians.tsv'),sep='\t',row.names=FALSE,quote=FALSE)
+summary<-list(post_hoc=TRUE,source_claims_prior_quantile_normalization=TRUE,PC1_variance_percent_before=pcs(E),PC1_variance_percent_after=pcs(Q),DEGs=sum(r$FDR<.1&abs(r$logFC)>=.5),original_shared_retained=sum(z$retained),dual_gate_candidates_retained=z$gene[z$retained & z$gene %in% c('CELF2','DRAM1','GVINP1','IFI44')],caveat='Additional gene-level quantile normalization changes assumptions and cannot repair unavailable raw arrays or recruitment confounding. Original results retained unchanged; this test quantifies processing sensitivity.')
+write_json(summary,file.path(out,'summary.json'),pretty=TRUE,auto_unbox=TRUE);print(summary)
